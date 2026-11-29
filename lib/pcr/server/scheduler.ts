@@ -53,6 +53,14 @@ export function startPcrScheduler() {
   setInterval(() => {
     if (isWithinCaptureWindow()) startCapture().catch(console.error);
     else stopCapture();
+    // start delta PCR scheduler if not already started
+    import("@/lib/delta/deltaPcrScheduler")
+      .then(({ startDeltaPcrScheduler }) => {
+        startDeltaPcrScheduler();
+      })
+      .catch((err) => {
+        console.error("Failed to start delta PCR scheduler:", err);
+      });
   }, WINDOW_CHECK_INTERVAL_MS);
 
   // Also check immediately at boot (server may start mid-session).

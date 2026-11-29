@@ -1,6 +1,9 @@
 // to fixe mongo db DNS SRV issue in windows
 import dns from "node:dns";
 
+// imports
+import { DeltaPcrSnapshot } from "./entities/DeltaPcrSnapshot.entity";
+
 // if (process.env.NODE_ENV === "production") {
 //   dns.setServers(["8.8.8.8", "8.8.4.4"]);
 // }
@@ -54,7 +57,9 @@ function createDataSource(): DataSource {
     // family: 4,
     synchronize: true,
 
-    entities: [User, BrokerToken, PcrSnapshot],
+    // entities: [User, BrokerToken, PcrSnapshot],
+    // in createDataSource():
+    entities: [User, BrokerToken, PcrSnapshot, DeltaPcrSnapshot],
   });
 }
 
@@ -102,6 +107,15 @@ async function initializeDataSource(ds: DataSource): Promise<DataSource> {
     await pcrRepo.createCollectionIndex({
       dateKeyIST: 1,
     });
+
+    // in initializeDataSource(), inside the try block, after the pcrRepo indexes:
+    const deltaRepo = ds.getMongoRepository(DeltaPcrSnapshot);
+    await deltaRepo.createCollectionIndex({
+      underlying: 1,
+      expiry: 1,
+      timestamp: 1,
+    });
+    await deltaRepo.createCollectionIndex({ expiry: 1 });
   } catch (err: any) {
     console.warn("MongoDB collection index note:", err?.message || err);
   }
@@ -127,6 +141,12 @@ async function initializeDataSource(ds: DataSource): Promise<DataSource> {
 export async function getPcrSnapshotRepository() {
   const ds = await getDataSource();
   return ds.getMongoRepository<PcrSnapshot>("PcrSnapshot");
+}
+
+// new export, next to getPcrSnapshotRepository:
+export async function getDeltaPcrSnapshotRepository() {
+  const ds = await getDataSource();
+  return ds.getMongoRepository<DeltaPcrSnapshot>("DeltaPcrSnapshot");
 }
 
 export async function getDataSource(): Promise<DataSource> {

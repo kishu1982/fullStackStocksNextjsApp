@@ -116,6 +116,25 @@ const Menu = () => {
       ),
     },
     {
+      name: "Delta PCR",
+      href: "/dashboard/delta-pcr",
+      icon: (
+        <svg
+          className="w-4 h-4"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2"
+            d="M12 3l9 16H3L12 3z"
+          />
+        </svg>
+      ),
+    },
+    {
       name: "Broker Access",
       href: "/login",
       icon: (
