@@ -4,23 +4,31 @@ import { getDeltaPcrSnapshotRepository } from "@/lib/db/data-source";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  console.log("========== DELTA PCR ASSETS API START ==========");
+
   try {
+    console.log("1. Connecting to Delta PCR repository...");
+
     const repo = await getDeltaPcrSnapshotRepository();
 
-    const data = ((await repo.distinct("underlying", {})) as string[]).sort();
+    console.log("2. Repository connected.");
+
+    const data = (await repo.distinct("underlying", {})) as string[];
+
+    console.log("3. Assets fetched:", data);
 
     return NextResponse.json({
       success: true,
-      data,
+      data: data.sort(),
     });
   } catch (error) {
-    console.error("Delta PCR assets API error:", error);
+    console.error("DELTA PCR ASSETS API FAILED:", error);
 
     return NextResponse.json(
       {
         success: false,
         data: [],
-        message: "Failed to fetch assets",
+        message: error instanceof Error ? error.message : "Unknown API error",
       },
       { status: 500 },
     );

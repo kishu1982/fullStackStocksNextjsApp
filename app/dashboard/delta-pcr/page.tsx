@@ -155,21 +155,28 @@ export default function DeltaPcrPage() {
     let cancelled = false;
     async function loadAssets() {
       try {
-        const res = await fetch("/api/delta-pcr/assets");
+        console.log("Fetching Delta PCR assets...");
+
+        const res = await fetch("/api/delta-pcr/assets", {
+          cache: "no-store",
+        });
+
+        console.log("Assets API HTTP status:", res.status);
+
         const json = await res.json();
-        console.log("Selected symbol:", symbol);
-        console.log("PCR API response:", json.data);
 
-        console.log("Available expiries:", [
-          ...new Set(json.data?.map((row: PcrSnapshotRow) => row.expiry)),
-        ]);
+        console.log("Assets API response:", json);
 
-        if (!cancelled && json.success) {
+        if (!res.ok || !json.success) {
+          throw new Error(json.message || "Failed to load assets");
+        }
+
+        if (!cancelled) {
           setAssets(json.data);
           setSymbol((cur) => cur || json.data[0] || "");
         }
-      } catch (e) {
-        console.error(e);
+      } catch (error) {
+        console.error("Delta PCR assets fetching failed:", error);
       }
     }
     loadAssets();
