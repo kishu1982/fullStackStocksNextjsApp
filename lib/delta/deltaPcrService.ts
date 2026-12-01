@@ -5,6 +5,7 @@ const DELTA_URL =
 
 const IST_DATE = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
 
+const ALL_RETENTION_DAYS = 3; // keep "ALL" rows for 3 days, then delete
 // C-BTC-65000-041226  ->  [1]=C/P [2]=asset [3]=DD [4]=MM [5]=YY
 const SYMBOL_RE = /^([CP])-([A-Z0-9]+)-[\d.]+-(\d{2})(\d{2})(\d{2})$/;
 
@@ -98,11 +99,37 @@ export async function captureDeltaPcr() {
 }
 
 // delete every per-expiry row whose expiry date is before today (IST)
+
 export async function cleanupExpiredDeltaPcr() {
   const todayKey = IST_DATE.format(new Date());
   const repo = await getDeltaPcrSnapshotRepository();
-  const r = await repo.deleteMany({ expiry: { $ne: "ALL", $lt: todayKey } });
+
+  // 1) Expired contracts only: specific expiry date strictly before today (IST).
+  //    "ALL" is excluded explicitly, so it can never match here.
+  const expired = await repo.deleteMany({
+    $and: [{ expiry: { $ne: "ALL" } }, { expiry: { $lt: todayKey } }],
+  });
+
+  // 2) "ALL" rows: delete only if older than 3 days.
+  const cutoff = new Date(
+    Date.now() - ALL_RETENTION_DAYS * 24 * 60 * 60 * 1000,
+  );
+  const oldAll = await repo.deleteMany({
+    expiry: "ALL",
+    createdAt: { $lt: cutoff },
+  });
+
   console.log(
-    `[DeltaPCR] cleanup: removed ${r.deletedCount ?? 0} expired rows`,
+    `[DeltaPCR] cleanup: removed ${expired.deletedCount ?? 0} expired-contract rows, ` +
+      `${oldAll.deletedCount ?? 0} old ALL rows (> ${ALL_RETENTION_DAYS}d)`,
   );
 }
+// old version, kept for reference which delete all data older than today, including the "ALL" row
+// export async function cleanupExpiredDeltaPcr() {
+//   const todayKey = IST_DATE.format(new Date());
+//   const repo = await getDeltaPcrSnapshotRepository();
+//   const r = await repo.deleteMany({ expiry: { $ne: "ALL", $lt: todayKey } });
+//   console.log(
+//     `[DeltaPCR] cleanup: removed ${r.deletedCount ?? 0} expired rows`,
+//   );
+// }
