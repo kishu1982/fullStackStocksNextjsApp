@@ -132,6 +132,14 @@ function expiryEndMs(expiry: string): number {
   return Date.UTC(Number(yyyy), month, Number(dd), 10, 0, 0);
 }
 
+/** "01-DEC-2026" -> "2026-12-01" (same format as istDateKey), or null if unparseable. */
+function expiryDateKey(expiry: string): string | null {
+  const [dd, mmm, yyyy] = expiry.split("-");
+  const month = MONTHS[(mmm || "").toUpperCase()];
+  if (month === undefined || !dd || !yyyy) return null;
+  return `${yyyy}-${String(month + 1).padStart(2, "0")}-${dd.padStart(2, "0")}`;
+}
+
 /** Nearest not-yet-closed OPTIDX expiries for one symbol, soonest first. */
 function getNearestOptionExpiries(
   symbolInstruments: Instrument[],
@@ -651,15 +659,58 @@ export async function computeAndStoreSnapshots(): Promise<void> {
 }
 
 /** Keeps only today + the previous 2 IST calendar days (3 days total). */
+// export async function cleanupOldSnapshots(): Promise<void> {
+//   const repo = await getPcrSnapshotRepository();
+
+//   const keep: string[] = [];
+//   for (let i = 0; i < 3; i++) {
+//     const d = new Date();
+//     d.setUTCDate(d.getUTCDate() - i);
+//     keep.push(istDateKey(d));
+//   }
+
+//   await repo.deleteMany({ dateKeyIST: { $nin: keep } } as any);
+// }
+
+/**
+ * Daily/periodic cleanup:
+ *  1. Keep only today + previous 2 IST calendar days (existing rule).
+ *  2. Delete every snapshot whose option expiry has already passed
+ *     (expiry day 15:30 IST is over).
+ */
 export async function cleanupOldSnapshots(): Promise<void> {
   const repo = await getPcrSnapshotRepository();
 
+  // ---- Rule 1: 3-day retention (unchanged) ----
   const keep: string[] = [];
   for (let i = 0; i < 3; i++) {
     const d = new Date();
     d.setUTCDate(d.getUTCDate() - i);
     keep.push(istDateKey(d));
   }
-
   await repo.deleteMany({ dateKeyIST: { $nin: keep } } as any);
+
+  // ---- Rule 2: delete data of contracts whose expiry date is before today (IST) ----
+  try {
+    const storedExpiries: string[] = (
+      (await (repo as any).distinct("expiry", {})) as (string | null)[]
+    ).filter((e): e is string => typeof e === "string" && e.length > 0);
+
+    const todayKey = istDateKey(); // e.g. "2026-12-02"
+
+    const expiredExpiries = storedExpiries.filter((e) => {
+      const key = expiryDateKey(e);
+      return key !== null && key < todayKey; // ISO strings compare correctly
+    });
+
+    if (expiredExpiries.length > 0) {
+      await repo.deleteMany({ expiry: { $in: expiredExpiries } } as any);
+      console.log(
+        `[PCR][cleanup] deleted snapshots for expired expiries:`,
+        expiredExpiries,
+      );
+    }
+  } catch (err) {
+    console.error("[PCR][cleanup] expired-expiry cleanup failed:", err);
+  }
 }
