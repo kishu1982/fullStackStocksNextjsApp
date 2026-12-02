@@ -7,46 +7,62 @@ export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
 
   const asset = p.get("asset");
-  const expiry = p.get("expiry"); // No default ALL
-
-  const limit = Math.min(Number(p.get("limit") || 9000), 20000);
+  const expiry = p.get("expiry") || "ALL"; // never mix expiries
+  const days = Math.min(Math.max(Number(p.get("days") || 3), 1), 7);
+  const bucketSec = Math.min(Math.max(Number(p.get("bucket") || 60), 10), 3600);
 
   if (!asset) {
     return NextResponse.json({ success: false, data: [] }, { status: 400 });
   }
 
-  const repo = await getDeltaPcrSnapshotRepository();
+  try {
+    const repo = await getDeltaPcrSnapshotRepository();
 
-  // If expiry is supplied, fetch only that expiry.
-  // If expiry is omitted, fetch ALL expiry records.
-  const where: any = {
-    underlying: asset,
-  };
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const bucketMs = bucketSec * 1000;
 
-  if (expiry) {
-    where.expiry = expiry;
+    // Uses the { underlying, expiry, timestamp } index.
+    // Keeps the LAST snapshot of each time bucket (and its real timestamp).
+    const rows = await repo
+      .aggregate([
+        { $match: { underlying: asset, expiry, timestamp: { $gte: since } } },
+        { $sort: { timestamp: 1 } },
+        {
+          $group: {
+            _id: { $floor: { $divide: [{ $toLong: "$timestamp" }, bucketMs] } },
+            timestamp: { $last: "$timestamp" },
+            pcr: { $last: "$pcr" },
+            totalCallOI: { $last: "$totalCallOI" },
+            totalPutOI: { $last: "$totalPutOI" },
+            spotPrice: { $last: "$spotPrice" },
+          },
+        },
+        { $sort: { timestamp: 1 } },
+      ])
+      .toArray();
+
+    const data = rows.map((r: any) => ({
+      id: `${asset}-${expiry}-${r._id}`,
+      symbol: asset,
+      expiry,
+      timestamp: r.timestamp,
+      pcr: r.pcr,
+      totalCallOI: r.totalCallOI,
+      totalPutOI: r.totalPutOI,
+      maxPainStrike: 0,
+      futuresLTP: r.spotPrice,
+    }));
+
+    return NextResponse.json({ success: true, data });
+  } catch (error) {
+    console.error("DELTA PCR API FAILED:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        data: [],
+        message: error instanceof Error ? error.message : "Unknown API error",
+      },
+      { status: 500 },
+    );
   }
-
-  const rows = await repo.find({
-    where,
-    order: { timestamp: "DESC" },
-    take: limit,
-  });
-
-  const data = rows.reverse().map((r) => ({
-    id: String(r.id),
-    symbol: r.underlying,
-    expiry: r.expiry,
-    timestamp: r.timestamp,
-    pcr: r.pcr,
-    totalCallOI: r.totalCallOI,
-    totalPutOI: r.totalPutOI,
-    maxPainStrike: 0,
-    futuresLTP: r.spotPrice,
-  }));
-
-  return NextResponse.json({
-    success: true,
-    data,
-  });
 }

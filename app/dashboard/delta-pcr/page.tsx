@@ -260,41 +260,33 @@ export default function DeltaPcrPage() {
   }, [symbol]);
 
   // Fetch PCR snapshots and refresh every 10 seconds
+  // Fetch PCR snapshots and refresh every 10 seconds
   useEffect(() => {
     if (!symbol) return;
 
     let cancelled = false;
+    let inFlight = false;
+    const controller = new AbortController();
 
     setRows([]);
-    // setExpiry("ALL");
+    setLoading(true);
 
     const fetchData = async () => {
+      if (inFlight) return; // never overlap requests
+      inFlight = true;
       try {
-        setLoading(true);
-
         const res = await fetch(
-          `/api/delta-pcr?asset=${encodeURIComponent(symbol)}&expiry=${encodeURIComponent(expiry)}&limit=20000`,
-          { cache: "no-store" },
+          `/api/delta-pcr?asset=${encodeURIComponent(symbol)}&expiry=${encodeURIComponent(expiry)}&days=3&bucket=60`,
+          { cache: "no-store", signal: controller.signal },
         );
 
         const json = await res.json();
-        console.log("Selected symbol:", symbol);
-        console.log("PCR snapshot API response:", json.data);
-
-        console.log(
-          "Available expiries:",
-          Array.isArray(json.data)
-            ? [...new Set(json.data.map((row: PcrSnapshotRow) => row.expiry))]
-            : "Invalid API response",
-        );
 
         if (!res.ok || !json.success) {
           throw new Error(json.message || "Failed to fetch PCR data");
         }
 
         if (!cancelled) {
-          // API returns PCR snapshot objects
-          // setRows(Array.isArray(json.data) ? json.data : []);
           const normalized: PcrSnapshotRow[] = (
             Array.isArray(json.data) ? json.data : []
           ).map((r: any) => ({
@@ -305,23 +297,22 @@ export default function DeltaPcrPage() {
           setRows(normalized);
         }
       } catch (error) {
-        console.error("Delta PCR fetching error:", error);
+        if (!cancelled) console.error("Delta PCR fetching error:", error);
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        inFlight = false;
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchData();
-
     const interval = setInterval(fetchData, 10_000);
 
     return () => {
       cancelled = true;
+      controller.abort();
       clearInterval(interval);
     };
-  }, [symbol]);
+  }, [symbol, expiry]); // <-- expiry added
 
   //   const latest = rows[rows.length - 1];
   //   // for call put oi change
