@@ -5,7 +5,7 @@ const DELTA_URL =
 
 const IST_DATE = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
 
-const ALL_RETENTION_DAYS = 3; // keep "ALL" rows for 3 days, then delete
+const ALL_RETENTION_DAYS = 2; // keep "ALL" rows for 3 days, then delete
 // C-BTC-65000-041226  ->  [1]=C/P [2]=asset [3]=DD [4]=MM [5]=YY
 const SYMBOL_RE = /^([CP])-([A-Z0-9]+)-[\d.]+-(\d{2})(\d{2})(\d{2})$/;
 

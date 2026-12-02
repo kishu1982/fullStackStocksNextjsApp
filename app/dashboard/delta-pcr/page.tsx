@@ -273,7 +273,7 @@ export default function DeltaPcrPage() {
         setLoading(true);
 
         const res = await fetch(
-          `/api/delta-pcr?asset=${encodeURIComponent(symbol)}&expiry=${encodeURIComponent(expiry)}&limit=30000`,
+          `/api/delta-pcr?asset=${encodeURIComponent(symbol)}&expiry=${encodeURIComponent(expiry)}&limit=20000`,
           { cache: "no-store" },
         );
 
