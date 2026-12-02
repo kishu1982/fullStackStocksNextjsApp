@@ -143,8 +143,8 @@ function formatTimeIST(timestamp: string) {
 export default function DeltaPcrPage() {
   const [symbol, setSymbol] = useState(""); // selected underlying asset
   const [assets, setAssets] = useState<string[]>([]);
-  //   const [expiries, setExpiries] = useState<string[]>([]);
-  const [expiry, setExpiry] = useState<string>("");
+  const [expiries, setExpiries] = useState<string[]>(["ALL"]);
+  const [expiry, setExpiry] = useState<string>("ALL");
 
   // PCR snapshot data
   const [rows, setRows] = useState<PcrSnapshotRow[]>([]);
@@ -188,21 +188,21 @@ export default function DeltaPcrPage() {
   }, []);
 
   // Extract unique expiry dates from PCR snapshot records
-  const expiries = useMemo(() => {
-    const uniqueExpiries = Array.from(
-      new Set(
-        rows
-          .map((row) => row.expiry)
-          .filter(
-            (value): value is string =>
-              typeof value === "string" && value.length > 0,
-          ),
-      ),
-    );
+  // const expiries = useMemo(() => {
+  //   const uniqueExpiries = Array.from(
+  //     new Set(
+  //       rows
+  //         .map((row) => row.expiry)
+  //         .filter(
+  //           (value): value is string =>
+  //             typeof value === "string" && value.length > 0,
+  //         ),
+  //     ),
+  //   );
 
-    // Keep ALL first, followed by actual expiry dates
-    return ["ALL", ...uniqueExpiries.filter((exp) => exp !== "ALL").sort()];
-  }, [rows]);
+  //   // Keep ALL first, followed by actual expiry dates
+  //   return ["ALL", ...uniqueExpiries.filter((exp) => exp !== "ALL").sort()];
+  // }, [rows]);
 
   // Filter PCR records according to selected expiry
   const filteredRows = useMemo(() => {
@@ -235,6 +235,30 @@ export default function DeltaPcrPage() {
   //       cancelled = true;
   //     };
   //   }, [symbol]);
+
+  useEffect(() => {
+    if (!symbol) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch(
+          `/api/delta-pcr/expiries?asset=${encodeURIComponent(symbol)}`,
+          { cache: "no-store" },
+        );
+        const json = await res.json();
+        if (!cancelled && json.success) setExpiries(json.data);
+      } catch (e) {
+        console.error("Expiries fetch failed:", e);
+      }
+    };
+    load();
+    const t = setInterval(load, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [symbol]);
+
   // Fetch PCR snapshots and refresh every 10 seconds
   useEffect(() => {
     if (!symbol) return;
@@ -242,17 +266,15 @@ export default function DeltaPcrPage() {
     let cancelled = false;
 
     setRows([]);
-    setExpiry("ALL");
+    // setExpiry("ALL");
 
     const fetchData = async () => {
       try {
         setLoading(true);
 
         const res = await fetch(
-          `/api/delta-pcr?asset=${encodeURIComponent(symbol)}&limit=9000`,
-          {
-            cache: "no-store",
-          },
+          `/api/delta-pcr?asset=${encodeURIComponent(symbol)}&expiry=${encodeURIComponent(expiry)}&limit=30000`,
+          { cache: "no-store" },
         );
 
         const json = await res.json();
@@ -272,7 +294,15 @@ export default function DeltaPcrPage() {
 
         if (!cancelled) {
           // API returns PCR snapshot objects
-          setRows(Array.isArray(json.data) ? json.data : []);
+          // setRows(Array.isArray(json.data) ? json.data : []);
+          const normalized: PcrSnapshotRow[] = (
+            Array.isArray(json.data) ? json.data : []
+          ).map((r: any) => ({
+            ...r,
+            futuresLTP: Number(r.futuresLTP ?? r.spotPrice ?? 0),
+            maxPainStrike: Number(r.maxPainStrike ?? 0),
+          }));
+          setRows(normalized);
         }
       } catch (error) {
         console.error("Delta PCR fetching error:", error);
@@ -320,7 +350,10 @@ export default function DeltaPcrPage() {
         <div className="flex items-center gap-3">
           <select
             value={symbol}
-            onChange={(e) => setSymbol(e.target.value)}
+            onChange={(e) => {
+              setSymbol(e.target.value);
+              setExpiry("ALL");
+            }}
             className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200"
           >
             {assets.map((s) => (

@@ -231,15 +231,21 @@ export default function PcrOiChangeChart({ data }: PcrOiChangeChartProps) {
         borderColor: "#334155",
         timeVisible: true,
         secondsVisible: true,
-        tickMarkFormatter: (time: any) => {
+        tickMarkFormatter: (time: any, tickMarkType: number) => {
           const date =
             typeof time === "number" ? new Date(time * 1000) : new Date(time);
-
+          // 0=Year 1=Month 2=DayOfMonth 3=Time 4=TimeWithSeconds
+          if (tickMarkType <= 2) {
+            return new Intl.DateTimeFormat("en-IN", {
+              timeZone: "Asia/Kolkata",
+              day: "2-digit",
+              month: "short",
+            }).format(date);
+          }
           return new Intl.DateTimeFormat("en-IN", {
-            timeZone: INDIA_TIME_ZONE,
+            timeZone: "Asia/Kolkata",
             hour: "2-digit",
             minute: "2-digit",
-            second: "2-digit",
             hour12: false,
           }).format(date);
         },

@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   const asset = p.get("asset");
   const expiry = p.get("expiry"); // No default ALL
 
-  const limit = Math.min(Number(p.get("limit") || 9000), 20000);
+  const limit = Math.min(Number(p.get("limit") || 9000), 30000);
 
   if (!asset) {
     return NextResponse.json({ success: false, data: [] }, { status: 400 });

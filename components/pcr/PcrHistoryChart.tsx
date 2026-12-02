@@ -278,15 +278,21 @@ export default function PcrHistoryChart({ data }: PcrHistoryChartProps) {
         secondsVisible: true,
 
         // Force the bottom time-axis labels to display IST.
-        tickMarkFormatter: (time: any) => {
+        tickMarkFormatter: (time: any, tickMarkType: number) => {
           const date =
             typeof time === "number" ? new Date(time * 1000) : new Date(time);
-
+          // 0=Year 1=Month 2=DayOfMonth 3=Time 4=TimeWithSeconds
+          if (tickMarkType <= 2) {
+            return new Intl.DateTimeFormat("en-IN", {
+              timeZone: "Asia/Kolkata",
+              day: "2-digit",
+              month: "short",
+            }).format(date);
+          }
           return new Intl.DateTimeFormat("en-IN", {
             timeZone: "Asia/Kolkata",
             hour: "2-digit",
             minute: "2-digit",
-            second: "2-digit",
             hour12: false,
           }).format(date);
         },
