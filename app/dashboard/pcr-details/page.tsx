@@ -355,7 +355,7 @@ export default function PcrDetailsPage() {
           {/* end of ROW 1 grid */}
           {/* CHANGE IN OI CARDS (summary, above the charts) */}
           {oiChange && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <OiChangeCard
                 label="Change in Call OI"
                 change={oiChange.callChange}
@@ -373,6 +373,15 @@ export default function PcrDetailsPage() {
                 now={oiChange.putNow}
                 openingTime={oiChange.openingTime}
                 accent="emerald"
+              />
+              {/* NEW: PCR based on change in Put OI / change in Call OI */}
+              <PcrFromOiChangeCard
+                callChange={oiChange.callChange}
+                putChange={oiChange.putChange}
+                callOpen={oiChange.callOpen}
+                putOpen={oiChange.putOpen}
+                callNow={oiChange.callNow}
+                putNow={oiChange.putNow}
               />
             </div>
           )}
@@ -555,6 +564,79 @@ function OiChangeCard({
           Open ({openTimeIST}): {open.toLocaleString("en-IN")}
         </span>
         <span>Now: {now.toLocaleString("en-IN")}</span>
+      </div>
+    </div>
+  );
+}
+
+function PcrFromOiChangeCard({
+  callChange,
+  putChange,
+  callOpen,
+  putOpen,
+  callNow,
+  putNow,
+}: {
+  callChange: number;
+  putChange: number;
+  callOpen: number;
+  putOpen: number;
+  callNow: number;
+  putNow: number;
+}) {
+  const overallPcr = callNow > 0 ? putNow / callNow : 0;
+  const openPcr = callOpen > 0 ? putOpen / callOpen : 0;
+
+  // Ratio only makes sense when both sides moved in the same direction
+  const sameDirection =
+    (callChange > 0 && putChange > 0) || (callChange < 0 && putChange < 0);
+  const changePcr = sameDirection ? putChange / callChange : null;
+
+  let label = "No change yet";
+  let tone: "emerald" | "rose" | "slate" = "slate";
+
+  if (callChange > 0 && putChange > 0) {
+    if (putChange > callChange) {
+      label = "Fresh Put OI higher";
+      tone = "emerald";
+    } else {
+      label = "Fresh Call OI higher";
+      tone = "rose";
+    }
+  } else if (callChange < 0 && putChange < 0) {
+    label = "Both sides unwinding";
+  } else if (putChange > 0 && callChange <= 0) {
+    label = "Put build-up, Call unwinding";
+    tone = "emerald";
+  } else if (callChange > 0 && putChange <= 0) {
+    label = "Call build-up, Put unwinding";
+    tone = "rose";
+  }
+
+  const colors = {
+    emerald: "text-emerald-400 border-emerald-800 bg-emerald-950/40",
+    rose: "text-rose-400 border-rose-800 bg-rose-950/40",
+    slate: "text-cyan-400 border-cyan-800 bg-cyan-950/40",
+  };
+
+  return (
+    <div className={`rounded-xl border px-4 py-3 ${colors[tone]}`}>
+      <div className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">
+        PCR from Change in OI
+      </div>
+
+      <div className="flex items-baseline gap-2">
+        <div className="text-lg font-bold font-mono">
+          {changePcr !== null ? changePcr.toFixed(4) : "—"}
+        </div>
+        <div className="text-[10px] font-semibold uppercase tracking-wide">
+          {label}
+        </div>
+      </div>
+
+      <div className="mt-2 flex justify-between text-[10px] font-mono text-slate-400">
+        <span>Open PCR: {openPcr.toFixed(4)}</span>
+        <span>Overall PCR: {overallPcr.toFixed(4)}</span>
       </div>
     </div>
   );
