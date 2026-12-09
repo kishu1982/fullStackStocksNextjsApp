@@ -288,7 +288,8 @@ export default function PcrDetailsPage() {
 
       {expiry && (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {/* <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"> */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             <StatCard
               label="PCR"
               value={latest ? latest.pcr.toFixed(5) : "—"}
