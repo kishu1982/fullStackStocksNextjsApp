@@ -411,7 +411,8 @@ export default function DeltaPcrPage() {
               }
               accent="slate"
             />
-            <PcrRangeCard range={pcrRange} />
+            {/* temporarily removing  */}
+            {/* <PcrRangeCard range={pcrRange} /> */}
           </div>
           {/* ROW 1: PCR (full data)  |  Change in PCR (today) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
